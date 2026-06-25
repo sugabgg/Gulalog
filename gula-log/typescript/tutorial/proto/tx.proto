@@ -1,0 +1,78 @@
+syntax = "proto3";
+package types;
+option go_package = "github.com/canopy-network/go-plugin/contract";
+
+import "google/protobuf/any.proto";
+
+// ── Base types (unchanged from template) ─────────────────────────────────────
+
+message Transaction {
+  string              message_type   = 1;
+  google.protobuf.Any msg            = 2;
+  Signature           signature      = 3;
+  uint64              created_height = 4;
+  uint64              time           = 5;
+  uint64              fee            = 6;
+  string              memo           = 7;
+  uint64              network_id     = 8;
+  uint64              chain_id       = 9;
+}
+
+message MessageSend {
+  bytes  from_address = 1;
+  bytes  to_address   = 2;
+  uint64 amount       = 3;
+}
+
+message FeeParams {
+  uint64 send_fee     = 1;
+  // gula_log_fee starts at field 14 (no conflict with base fields 1-13)
+  uint64 gula_log_fee = 14;
+}
+
+message Signature {
+  bytes public_key = 1;
+  bytes signature  = 2;
+}
+
+// ── Gula Log: custom transaction message ──────────────────────────────────────
+// message_type = "gula_log"
+// type_url     = "type.googleapis.com/types.MessageGulaLog"
+message MessageGulaLog {
+  bytes  author_address = 1; // 20-byte Canopy address of the signer
+  string project        = 2; // project name, 1–64 chars
+  string message        = 3; // activity note, 1–280 chars
+  uint64 timestamp      = 4; // Unix epoch seconds (client-set, validated in CheckTx)
+}
+
+// ── Gula Log: FSM state records ───────────────────────────────────────────────
+// Custom state prefixes: 100 (GulaLog), 101 (LogCounter), 102 (UserProfile)
+// These are outside the Canopy-reserved range 1–15 to avoid collisions.
+
+// GulaLog is written per confirmed gula_log tx, keyed by auto-increment ID
+message GulaLog {
+  uint64 id             = 1;
+  bytes  author_address = 2;
+  string project        = 3;
+  string message        = 4;
+  uint64 timestamp      = 5;
+  uint64 block_height   = 6;
+}
+
+// LogCounter is a singleton tracking total GulaLog records written
+message LogCounter {
+  uint64 count = 1;
+}
+
+// UserProfile tracks streak, reputation, and tier per author address
+message UserProfile {
+  bytes  address       = 1;
+  uint64 total_logs    = 2;
+  uint64 streak        = 3;  // current consecutive-day streak
+  uint64 best_streak   = 4;
+  uint64 reputation    = 5;
+  string streak_tier   = 6;  // "starter"|"consistent_builder"|"serious_builder"|"legend"
+  string last_log_date = 7;  // "YYYY-MM-DD", empty if no logs yet
+  uint64 created_at    = 8;  // Unix epoch ms
+  uint64 updated_at    = 9;  // Unix epoch ms
+}
